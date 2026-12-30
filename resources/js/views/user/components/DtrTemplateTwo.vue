@@ -57,6 +57,7 @@ const logoOffsetStyle = computed(() => {
     height: dimension('Height'),
   }
 })
+const officeName = computed(() => props.layoutSettings.biometricDtrOfficeName?.trim())
 const departmentName = computed(() => props.user?.department_ref?.department_name
   || props.user?.departmentRef?.department_name
   || (typeof props.user?.department === 'string' ? props.user.department : props.user?.department?.department_name)
@@ -70,46 +71,52 @@ const undertime = (day, value) => {
 </script>
 
 <template>
-  <article class="dtr-two" :style="layout" :class="`dtr-two-logo-${logoPosition}`">
+  <article class="dtr-two" :style="layout" :class="[`dtr-two-logo-${logoPosition}`, { 'dtr-two-full': layoutSettings.biometricDtrTemplate2PerPage !== 2 }]">
     <header class="dtr-two-header" :class="{ 'dtr-two-header-with-logo': companyLogo }">
       <img v-if="companyLogo" :src="companyLogo" :style="logoOffsetStyle" alt="Company logo" />
       <div class="dtr-two-republic">Republic of the Philippines</div>
       <strong class="dtr-two-company">{{ companyName }}</strong>
-      <strong v-if="departmentName" class="dtr-two-department">{{ departmentName }}</strong>
+      <strong v-if="officeName" class="dtr-two-office">{{ officeName }}</strong>
       <div v-if="headerAddress" class="dtr-two-address">{{ headerAddress }}</div>
+      <strong v-if="layoutSettings.biometricDtrShowDepartment && departmentName" class="dtr-two-department">{{ departmentName }}</strong>
     </header>
     <h1>DAILY TIME RECORD</h1>
     <div class="dtr-two-info">
       <span class="dtr-two-name">Name: <strong>{{ user?.name }}</strong></span>
       <span class="dtr-two-month">For the Month of: <strong>{{ monthYear }}</strong></span>
     </div>
-    <table>
-      <colgroup>
-        <col style="width: 6%" />
-        <col v-for="column in 6" :key="column" style="width: 9%" />
-        <col style="width: 8%" />
-        <col style="width: 8%" />
-        <col style="width: 24%" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th rowspan="2">DATE</th><th colspan="2">AM</th><th colspan="2">PM</th>
-          <th colspan="2">OVER<wbr />TIME</th><th rowspan="2">UNDER<br />TIME</th>
-          <th rowspan="2">OVER<br />TIME</th><th rowspan="2">REMARKS</th>
-        </tr>
-        <tr><th v-for="(label, i) in ['IN', 'OUT', 'IN', 'OUT', 'IN', 'OUT']" :key="i">{{ label }}</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="day in days" :key="day">
-          <td>{{ day }}</td>
-          <td v-for="field in ['am_in', 'am_out', 'pm_in', 'pm_out']" :key="field">{{ recordValue(day, field) }}</td>
-          <td></td><td></td><td>{{ undertime(day, undertimeValue) }}</td><td></td><td></td>
-        </tr>
-        <tr class="dtr-two-total"><td colspan="10">TOTAL</td></tr>
-      </tbody>
-    </table>
+    <div class="dtr-two-grid">
+      <table>
+        <colgroup>
+          <col />
+          <col v-for="column in 6" :key="column" />
+          <col />
+          <col />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowspan="2">DATE</th><th colspan="2">AM</th><th colspan="2">PM</th>
+            <th colspan="2">OVER<wbr />TIME</th><th rowspan="2">UNDER<br />TIME</th>
+            <th rowspan="2">OVER<br />TIME</th><th rowspan="2">REMARKS</th>
+          </tr>
+          <tr><th v-for="(label, i) in ['IN', 'OUT', 'IN', 'OUT', 'IN', 'OUT']" :key="i">{{ label }}</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="day in days" :key="day">
+            <td>{{ day }}</td>
+            <td v-for="field in ['am_in', 'am_out', 'pm_in', 'pm_out']" :key="field">{{ recordValue(day, field) }}</td>
+            <td></td><td></td><td>{{ undertime(day, undertimeValue) }}</td><td></td><td></td>
+          </tr>
+          <tr class="dtr-two-total">
+            <td colspan="5">TOTAL</td>
+            <td v-for="column in 5" :key="column"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="dtr-two-certification">I CERTIFY on my honor that the above statement is correct and that the services were applied to the public service.</p>
-    <p class="dtr-two-dated">Dated at {{ departmentName || companyName }} on, __________________</p>
+    <p class="dtr-two-dated">Dated at {{ [officeName || companyName, headerAddress].filter(Boolean).join(', ') }} on, __________________</p>
     <div class="dtr-two-employee"><strong>{{ user?.name }}</strong><div>Signature</div></div>
     <div class="dtr-two-footer">
       <div class="dtr-two-approved">

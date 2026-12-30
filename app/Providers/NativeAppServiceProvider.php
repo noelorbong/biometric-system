@@ -33,15 +33,18 @@ class NativeAppServiceProvider implements ProvidesPhpIni
             return;
         }
 
-        Window::open()
+        $window = Window::open()
             ->title('Biometric System')
             ->width(1200) // Provide a fallback size
             ->height(800)
             // ->showDevTools(false)
             // ->frameless()
             // ->titleBarHidden()
-            ->maximized()  // Call maximized AFTER setting frameless
-            ->hideUntilRendered();
+            ->maximized();
+
+        if (method_exists($window, 'hideUntilRendered')) {
+            $window->hideUntilRendered();
+        }
     }
 
     /**

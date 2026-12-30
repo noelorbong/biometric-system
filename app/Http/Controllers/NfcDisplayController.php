@@ -54,7 +54,7 @@ class NfcDisplayController extends Controller
             $end = microtime(true) + $seconds;
             $heartbeat = microtime(true);
             do {
-                if (connection_aborted()) {
+                if (connection_aborted() || !\App\Models\AppSetting::nfcFeatures()['nfc_display']) {
                     break;
                 }
                 $batch = $feed->changes($after, $reader);

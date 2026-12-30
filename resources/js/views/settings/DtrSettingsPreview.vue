@@ -58,7 +58,7 @@ onBeforeUnmount(handleDialogClose)
     <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Updates as you edit. Save Settings to apply changes to
       reports.</p>
     <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{{ form.biometric_dtr_template === 'template2' ?
-      'Template 2 · 2 forms per A4 landscape sheet' : 'Original template · 4 forms per landscape sheet' }} · One form
+      (form.biometric_dtr_template2_per_page !== 2 ? 'Template 2 - 1 form per A4 portrait sheet' : 'Template 2 - 2 forms per A4 landscape sheet') : 'Original template · 4 forms per landscape sheet' }} · One form
       shown with sample employee details.</p>
     <DtrPreviewPaper :form="form" />
     <Teleport to="body">

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireNfcFeature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -7,13 +8,13 @@ Route::post('/nfc/scans', [App\Http\Controllers\NfcController::class, 'scan'])->
 Route::post('/nfc/reader-settings', [App\Http\Controllers\NfcController::class, 'readerSettings'])->middleware('throttle:30,1');
 Route::post('/nfc/notification-status', [App\Http\Controllers\NfcController::class, 'notificationStatus'])->middleware('throttle:120,1');
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/nfc/display', [App\Http\Controllers\NfcDisplayController::class, 'feed']);
-    Route::get('/nfc/display/stream', [App\Http\Controllers\NfcDisplayController::class, 'stream']);
-    Route::get('/nfc/overview', [App\Http\Controllers\NfcController::class, 'admin'])->defaults('action', 'overview');
-    Route::post('/nfc/{action}', [App\Http\Controllers\NfcController::class, 'admin'])->where('action', 'settings|reader|card|delete-card')->middleware('throttle:60,1');
+    Route::get('/nfc/display', [App\Http\Controllers\NfcDisplayController::class, 'feed'])->middleware(RequireNfcFeature::class.':nfc_display');
+    Route::get('/nfc/display/stream', [App\Http\Controllers\NfcDisplayController::class, 'stream'])->middleware(RequireNfcFeature::class.':nfc_display');
+    Route::get('/nfc/overview', [App\Http\Controllers\NfcController::class, 'admin'])->defaults('action', 'overview')->middleware(RequireNfcFeature::class.':nfc_cards');
+    Route::post('/nfc/{action}', [App\Http\Controllers\NfcController::class, 'admin'])->where('action', 'settings|reader|card|delete-card')->middleware('throttle:60,1')->middleware(RequireNfcFeature::class.':nfc_cards');
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', RequireNfcFeature::class.':messages'])->group(function () {
     Route::get('/sms/{action}', [App\Http\Controllers\SmsController::class, 'handle'])
         ->where('action', 'incoming|messages|modems|settings');
     Route::post('/sms/{action}', [App\Http\Controllers\SmsController::class, 'handle'])
@@ -24,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/desktop/updater/status', [App\Http\Controllers\DesktopUpdaterBridgeController::class, 'handle']);
     Route::post('/desktop/updater/{action}', [App\Http\Controllers\DesktopUpdaterBridgeController::class, 'handle'])
         ->where('action', 'check|download|install')->middleware('throttle:10,1');
+    Route::match(['get', 'post'], '/desktop/preferences', App\Http\Controllers\DesktopPreferenceController::class);
     Route::get('/desktop/version', [App\Http\Controllers\DesktopUpdateController::class, 'version']);
     Route::post('/desktop/check-updates', [App\Http\Controllers\DesktopUpdateController::class, 'check'])->middleware('throttle:6,1');
     Route::post('/desktop/open-release', [App\Http\Controllers\DesktopUpdateController::class, 'openRelease'])->middleware('throttle:6,1');
@@ -125,6 +127,7 @@ Route::post('/machine/cancel-enrollment', [MachineController::class, 'cancelEnro
 Route::post('/machine/enroll-face', [MachineController::class, 'enrollFace'])->middleware('auth:sanctum');
 Route::post('/machine/enrollment-face-status', [MachineController::class, 'enrollmentFaceStatus'])->middleware('auth:sanctum');
 Route::post('/machine/enrollment-template-status', [MachineController::class, 'enrollmentTemplateStatus'])->middleware('auth:sanctum');
+Route::match(['get', 'post'], '/settings/nfc', [AppSettingController::class, 'nfcFeatures'])->middleware('auth:sanctum');
 Route::post('/settings', [AppSettingController::class, 'index'])->middleware('auth:sanctum');
 Route::post('/settings/update', [AppSettingController::class, 'update'])->middleware('auth:sanctum');
 Route::post('/settings/maintenance-patch', [AppSettingController::class, 'runMaintenancePatch'])->middleware('auth:sanctum');

@@ -20,8 +20,11 @@ class AppSettingController extends Controller
         'company_school_name' => 'Biometric System',
         'company_school_logo' => '',
         'company_school_logo_print_enabled' => false,
+        'biometric_dtr_office_name' => '',
         'biometric_dtr_header_address' => '',
+        'biometric_dtr_show_department' => false,
         'biometric_dtr_template' => 'default',
+        'biometric_dtr_template2_per_page' => 1,
         'biometric_dtr_template2_logo_position' => 'left',
         'biometric_dtr_template2_logo_left' => 0,
         'biometric_dtr_template2_logo_width' => 15,
@@ -140,6 +143,8 @@ class AppSettingController extends Controller
                 $settings['company_school_logo_print_enabled'] ?? self::DEFAULT_SETTINGS['company_school_logo_print_enabled'],
                 FILTER_VALIDATE_BOOLEAN
             ),
+            'biometric_dtr_template2_per_page' => (int) ($settings['biometric_dtr_template2_per_page'] ?? 1) === 2
+                ? 2 : self::DEFAULT_SETTINGS['biometric_dtr_template2_per_page'],
             'biometric_dtr_template2_logo_position' => in_array($settings['biometric_dtr_template2_logo_position'] ?? '', ['top', 'left', 'right', 'bottom'], true) ? $settings['biometric_dtr_template2_logo_position'] : (($settings['biometric_dtr_template2_logo_position'] ?? '') === 'center' ? 'top' : 'left'),
             'biometric_dtr_template2_logo_left' => max(0, min(30, (float) ($settings['biometric_dtr_template2_logo_left'] ?? 0))),
             'biometric_dtr_template2_logo_width' => max(1, min(50, (float) ($settings['biometric_dtr_template2_logo_width'] ?? 15))),
@@ -160,7 +165,9 @@ class AppSettingController extends Controller
             'biometric_dtr_template2_month_font_size' => max(1, min(18, (float) ($settings['biometric_dtr_template2_month_font_size'] ?? 10))),
             'biometric_dtr_template2_table_header_font_size' => max(1, min(18, (float) ($settings['biometric_dtr_template2_table_header_font_size'] ?? 7))),
             'biometric_dtr_template2_table_content_font_size' => max(1, min(18, (float) ($settings['biometric_dtr_template2_table_content_font_size'] ?? 7))),
+            'biometric_dtr_office_name' => (string) ($settings['biometric_dtr_office_name'] ?? ''),
             'biometric_dtr_header_address' => (string) ($settings['biometric_dtr_header_address'] ?? ''),
+            'biometric_dtr_show_department' => filter_var($settings['biometric_dtr_show_department'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'biometric_dtr_template' => in_array($settings['biometric_dtr_template'] ?? '', ['default', 'template2'], true)
                 ? $settings['biometric_dtr_template'] : self::DEFAULT_SETTINGS['biometric_dtr_template'],
             'biometric_dtr_signatory_name' => (string) ($settings['biometric_dtr_signatory_name'] ?? self::DEFAULT_SETTINGS['biometric_dtr_signatory_name']),
@@ -274,6 +281,21 @@ class AppSettingController extends Controller
         ]);
     }
 
+    public function nfcFeatures(Request $request)
+    {
+        abort_unless($this->isSuperAdmin($request), 403);
+
+        if ($request->isMethod('post')) {
+            $data = $request->validate([
+                'feature' => ['required', Rule::in(AppSetting::NFC_FEATURES)],
+                'enabled' => ['required', 'boolean'],
+            ]);
+            $this->upsertSettings(['feature_'.$data['feature'] => $data['enabled'] ? '1' : '0'], $request->user()->id);
+        }
+
+        return response()->json(AppSetting::nfcFeatures())->header('Cache-Control', 'no-store');
+    }
+
     public function update(Request $request)
     {
         if (!$this->isSuperAdmin($request)) {
@@ -284,8 +306,11 @@ class AppSettingController extends Controller
             'company_school_name' => ['required', 'string', 'max:255'],
             'company_school_logo' => ['nullable', 'string', 'max:255'],
             'company_school_logo_print_enabled' => ['required', 'boolean'],
+            'biometric_dtr_office_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'biometric_dtr_header_address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'biometric_dtr_show_department' => ['sometimes', 'boolean'],
             'biometric_dtr_template' => ['sometimes', Rule::in(['default', 'template2'])],
+            'biometric_dtr_template2_per_page' => ['sometimes', 'integer', Rule::in([1, 2])],
             'biometric_dtr_template2_logo_position' => ['sometimes', Rule::in(['top', 'left', 'right', 'bottom'])],
             'biometric_dtr_template2_logo_left' => ['sometimes', 'numeric', 'min:0', 'max:30'],
             'biometric_dtr_template2_logo_width' => ['sometimes', 'numeric', 'min:1', 'max:50'],
@@ -345,7 +370,11 @@ class AppSettingController extends Controller
             }
         }
 
-        foreach (['biometric_dtr_header_address'] as $headerKey) {
+        if (array_key_exists('biometric_dtr_show_department', $validated)) {
+            $pairs['biometric_dtr_show_department'] = $validated['biometric_dtr_show_department'] ? '1' : '0';
+        }
+
+        foreach (['biometric_dtr_office_name', 'biometric_dtr_header_address'] as $headerKey) {
             if (array_key_exists($headerKey, $validated)) {
                 $pairs[$headerKey] = trim((string) ($validated[$headerKey] ?? ''));
             }
@@ -355,7 +384,7 @@ class AppSettingController extends Controller
             $pairs['biometric_dtr_template'] = $validated['biometric_dtr_template'];
         }
 
-        foreach (['biometric_dtr_template2_logo_position', 'biometric_dtr_template2_logo_left', 'biometric_dtr_template2_logo_width', 'biometric_dtr_template2_logo_height', 'biometric_dtr_template2_logo_right', 'biometric_dtr_template2_logo_top', 'biometric_dtr_template2_logo_bottom', 'biometric_dtr_template2_font_size', 'biometric_dtr_template2_name_font_size', 'biometric_dtr_template2_company_font_size', 'biometric_dtr_template2_republic_font_size', 'biometric_dtr_template2_department_font_size', 'biometric_dtr_template2_address_font_size', 'biometric_dtr_template2_title_font_size', 'biometric_dtr_template2_approved_font_size', 'biometric_dtr_template2_timekeeper_font_size', 'biometric_dtr_template2_employee_font_size', 'biometric_dtr_template2_month_font_size', 'biometric_dtr_template2_table_header_font_size', 'biometric_dtr_template2_table_content_font_size'] as $key) {
+        foreach (['biometric_dtr_template2_per_page', 'biometric_dtr_template2_logo_position', 'biometric_dtr_template2_logo_left', 'biometric_dtr_template2_logo_width', 'biometric_dtr_template2_logo_height', 'biometric_dtr_template2_logo_right', 'biometric_dtr_template2_logo_top', 'biometric_dtr_template2_logo_bottom', 'biometric_dtr_template2_font_size', 'biometric_dtr_template2_name_font_size', 'biometric_dtr_template2_company_font_size', 'biometric_dtr_template2_republic_font_size', 'biometric_dtr_template2_department_font_size', 'biometric_dtr_template2_address_font_size', 'biometric_dtr_template2_title_font_size', 'biometric_dtr_template2_approved_font_size', 'biometric_dtr_template2_timekeeper_font_size', 'biometric_dtr_template2_employee_font_size', 'biometric_dtr_template2_month_font_size', 'biometric_dtr_template2_table_header_font_size', 'biometric_dtr_template2_table_content_font_size'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $pairs[$key] = (string) $validated[$key];
             }

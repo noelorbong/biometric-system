@@ -6,6 +6,9 @@
 .dtr-two-info { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3mm; margin: 4mm 0; font-size: 7pt; }
 .dtr-two-info strong { border-bottom: 1px solid black; }
 .dtr-two table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dtr-two col:first-child { width: 6%; }
+.dtr-two col:nth-child(n+2):nth-child(-n+7) { width: 9%; }
+.dtr-two col:nth-child(8), .dtr-two col:nth-child(9) { width: 8%; }
 .dtr-two th, .dtr-two td { border: 0.25mm solid black; text-align: center; padding: 0.35mm 0.1mm; font-size: 6pt; line-height: 1.15; overflow-wrap: anywhere; }
 /* Keep all six time columns equal; rows expand with the chosen font size. */
 .dtr-two th { font-weight: bold; overflow-wrap: normal; word-break: normal; vertical-align: middle; padding: 0.45em 0.2em; }
@@ -47,8 +50,51 @@
 
 .dtr-two .dtr-two-republic { font-size: var(--dtr-republic-size, 8pt); overflow-wrap: anywhere; }
 
+.dtr-two .dtr-two-office { font-size: var(--dtr-company-size, 8pt); overflow-wrap: anywhere; }
 .dtr-two .dtr-two-department { font-size: var(--dtr-department-size, 8pt); overflow-wrap: anywhere; }
 
 .dtr-two .dtr-two-address { font-size: var(--dtr-address-size, 8pt); overflow-wrap: anywhere; }
 
 .dtr-two tbody td { font-size: var(--dtr-table-content-size, 7pt); font-weight: 400; }
+
+/* Leave 1mm for print rounding inside the 5mm A4 margins. */
+.dtr-two-full {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 286mm;
+  padding: 5mm;
+}
+.dtr-two-full .dtr-two-grid { flex: 1; }
+.dtr-two-full table { height: 100%; }
+/* Only daily rows absorb the remaining table height. */
+.dtr-two-full tbody tr { height: auto; }
+.dtr-two-full tbody .dtr-two-total { height: 4mm; }
+.dtr-two-full col:first-child { width: 5.5%; }
+.dtr-two-full col:nth-child(n+2):nth-child(-n+7) { width: 8.6%; }
+.dtr-two-full col:nth-child(8), .dtr-two-full col:nth-child(9) { width: 6.6%; }
+.dtr-two-full .dtr-two-company { font-weight: normal; }
+.dtr-two-full .dtr-two-office { font-size: calc(var(--dtr-company-size, 8pt) * 1.12); }
+.dtr-two-full h1 { margin: 6mm 0; }
+.dtr-two-full .dtr-two-info { font-weight: bold; margin: 1mm 0 7mm; }
+.dtr-two-full .dtr-two-info strong { display: inline-block; min-width: 36mm; padding-inline: 2mm; }
+.dtr-two-full .dtr-two-name strong { min-width: 60mm; }
+.dtr-two-full .dtr-two-name strong, .dtr-two-full .dtr-two-employee strong { text-transform: uppercase; }
+.dtr-two-full .dtr-two-certification, .dtr-two-full .dtr-two-dated { font-size: 9pt; margin: 0.7mm 0; }
+.dtr-two-full > .dtr-two-certification { text-indent: 8mm; }
+.dtr-two-full .dtr-two-employee { width: 45%; margin: 5mm 0 0 auto; font-size: 9pt; font-style: italic; }
+.dtr-two-full .dtr-two-employee strong { font-style: normal; }
+.dtr-two-full .dtr-two-footer { grid-template-columns: 40% 45%; }
+.dtr-two-full .dtr-two-approved { padding-bottom: 4mm; }
+.dtr-two-full .dtr-two-signature { height: 11mm; }
+.dtr-two-full .dtr-two-keeper-signature { height: 14mm; }
+
+/* Keep a 31-day month and signatures together on a landscape sheet. */
+.dtr-two:not(.dtr-two-full) tbody td { padding-block: 0.05em; }
+.dtr-two:not(.dtr-two-full) tbody tr:not(.dtr-two-total) td:nth-child(n+2):nth-child(-n+5) {
+  padding-inline: 0;
+  font-size: calc(var(--dtr-table-content-size, 7pt) * 0.8);
+}
+.dtr-two:not(.dtr-two-full) th { padding-block: 0.2em; }
+.dtr-two:not(.dtr-two-full) h1 { margin: 1.5mm 0; }
+.dtr-two:not(.dtr-two-full) .dtr-two-info { margin: 2mm 0; }

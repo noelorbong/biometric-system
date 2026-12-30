@@ -1,3 +1,4 @@
+import { hideOnClose } from "./desktopPreferences";
 import express from 'express';
 import { BrowserWindow } from 'electron';
 import state from '../state';
@@ -216,6 +217,7 @@ router.post('/open', (req, res) => {
         evt.preventDefault();
     });
     window.on('close', (evt) => {
+        if (hideOnClose(id, window, evt)) return;
         if (state.windows[id]) {
             delete state.windows[id];
         }

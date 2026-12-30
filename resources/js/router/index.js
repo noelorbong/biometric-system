@@ -1,3 +1,4 @@
+import { useAppSettingStore } from '@/store/AppSettingStore'
 // #region Imports
 import { createWebHistory, createRouter } from 'vue-router'
 import { useAuthStore } from '@/store/AuthStore'
@@ -69,19 +70,19 @@ const routes = [
         name: 'NfcCards',
         path: 'nfc',
         component: () => import('../views/nfc/Index.vue'),
-        meta: { title: 'NFC cards and scans', roles: [1] }
+        meta: { feature: 'nfc_cards', title: 'NFC cards and scans', roles: [1] }
       },
       {
         name: 'NfcDisplay',
         path: 'nfc/display',
         component: () => import('../views/nfc/Display.vue'),
-        meta: { title: 'Live NFC display', roles: [1] }
+        meta: { feature: 'nfc_display', title: 'Live NFC display', roles: [1] }
       },
       {
         name: 'Messages',
         path: 'messages',
         component: () => import('../views/messages/Index.vue'),
-        meta: { title: 'Messages', roles: [1] }
+        meta: { feature: 'messages', title: 'Messages', roles: [1] }
       },
 
       {
@@ -217,6 +218,16 @@ router.beforeEach(async (to, from, next) => {
   if (!authStore.authenticated) {
     next({ name: 'Signin' })
     return
+  }
+
+  if (currentRole === 1) {
+    const settings = useAppSettingStore()
+    if (to.meta.feature || !Object.keys(settings.nfcFeatures).length || to.path === '/main/settings') {
+      await settings.loadNfcFeatures()
+    }
+    if (to.meta.feature && !settings.nfcFeatures[to.meta.feature]) {
+      return next({ name: 'Dashboard' })
+    }
   }
 
   const allowedRoles = to.meta.roles

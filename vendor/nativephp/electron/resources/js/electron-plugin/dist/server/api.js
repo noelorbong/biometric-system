@@ -1,3 +1,4 @@
+import desktopPreferences from "./api/desktopPreferences";
 import manualUpdaterRoutes from "./api/manualUpdater";
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
@@ -43,6 +44,7 @@ function startAPIServer(randomSecret) {
             httpServer.use(bodyParser.json());
             httpServer.use("/api/clipboard", clipboardRoutes);
             httpServer.use("/api/app", appRoutes);
+            httpServer.use("/api/desktop-preferences", desktopPreferences);
         httpServer.use("/api/manual-updater", manualUpdaterRoutes);
             httpServer.use("/api/screen", screenRoutes);
             httpServer.use("/api/dialog", dialogRoutes);

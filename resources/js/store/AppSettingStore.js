@@ -28,8 +28,11 @@ export const useAppSettingStore = defineStore('appSettings', {
     companySchoolName: 'Biometric System',
     companySchoolLogo: '',
     companySchoolLogoPrintEnabled: false,
+    biometricDtrOfficeName: '',
     biometricDtrHeaderAddress: '',
+    biometricDtrShowDepartment: false,
     biometricDtrTemplate: 'default',
+    biometricDtrTemplate2PerPage: 1,
     biometricDtrTemplate2LogoPosition: 'left',
     biometricDtrTemplate2LogoLeft: 0,
     biometricDtrTemplate2LogoWidth: 15,
@@ -65,9 +68,21 @@ export const useAppSettingStore = defineStore('appSettings', {
     machineRefreshTimerMs: 5000,
     machineWebAutoFallbackTimerEnabled: true,
     machineWebAutoFallbackTimerMs: 1000,
+    nfcFeatures: {},
     loaded: false,
   }),
   actions: {
+    async loadNfcFeatures() {
+      try {
+        this.nfcFeatures = (await axios.get('/api/settings/nfc')).data
+      } catch {
+        this.nfcFeatures = {}
+      }
+    },
+    async toggleNfcFeature(feature) {
+      const enabled = !this.nfcFeatures[feature]
+      this.nfcFeatures = (await axios.post('/api/settings/nfc', { feature, enabled })).data
+    },
     async loadSettings(force = false) {
       const app = this
       const auth = useAuthStore()
@@ -84,8 +99,11 @@ export const useAppSettingStore = defineStore('appSettings', {
               company_school_name: app.companySchoolName,
               company_school_logo: app.companySchoolLogo,
               company_school_logo_print_enabled: app.companySchoolLogoPrintEnabled,
+              biometric_dtr_office_name: app.biometricDtrOfficeName,
               biometric_dtr_header_address: app.biometricDtrHeaderAddress,
+              biometric_dtr_show_department: app.biometricDtrShowDepartment,
               biometric_dtr_template: app.biometricDtrTemplate,
+              biometric_dtr_template2_per_page: app.biometricDtrTemplate2PerPage,
               biometric_dtr_template2_logo_position: app.biometricDtrTemplate2LogoPosition,
               biometric_dtr_template2_logo_left: app.biometricDtrTemplate2LogoLeft,
               biometric_dtr_template2_logo_width: app.biometricDtrTemplate2LogoWidth,
@@ -130,7 +148,10 @@ export const useAppSettingStore = defineStore('appSettings', {
         app.companySchoolName = resp?.data?.settings?.company_school_name || 'Biometric System'
         app.companySchoolLogo = resp?.data?.settings?.company_school_logo || ''
         app.companySchoolLogoPrintEnabled = Boolean(resp?.data?.settings?.company_school_logo_print_enabled ?? false)
+        app.biometricDtrOfficeName = resp?.data?.settings?.biometric_dtr_office_name ?? ''
         app.biometricDtrHeaderAddress = resp?.data?.settings?.biometric_dtr_header_address ?? ''
+        app.biometricDtrShowDepartment = resp?.data?.settings?.biometric_dtr_show_department ?? false
+        app.biometricDtrTemplate2PerPage = resp?.data?.settings?.biometric_dtr_template2_per_page === 2 ? 2 : 1
         app.biometricDtrTemplate = resp?.data?.settings?.biometric_dtr_template === 'template2' ? 'template2' : 'default'
         app.biometricDtrTemplate2LogoPosition = resp?.data?.settings?.biometric_dtr_template2_logo_position ?? 'left'
         app.biometricDtrTemplate2LogoLeft = resp?.data?.settings?.biometric_dtr_template2_logo_left ?? 0
@@ -185,7 +206,10 @@ export const useAppSettingStore = defineStore('appSettings', {
         app.companySchoolName = resp?.data?.settings?.company_school_name || app.companySchoolName
         app.companySchoolLogo = resp?.data?.settings?.company_school_logo || app.companySchoolLogo
         app.companySchoolLogoPrintEnabled = Boolean(resp?.data?.settings?.company_school_logo_print_enabled ?? app.companySchoolLogoPrintEnabled)
+        app.biometricDtrOfficeName = resp?.data?.settings?.biometric_dtr_office_name ?? ''
         app.biometricDtrHeaderAddress = resp?.data?.settings?.biometric_dtr_header_address ?? ''
+        app.biometricDtrShowDepartment = resp?.data?.settings?.biometric_dtr_show_department ?? false
+        app.biometricDtrTemplate2PerPage = resp?.data?.settings?.biometric_dtr_template2_per_page === 2 ? 2 : 1
         app.biometricDtrTemplate = resp?.data?.settings?.biometric_dtr_template === 'template2' ? 'template2' : 'default'
         app.biometricDtrTemplate2LogoPosition = resp?.data?.settings?.biometric_dtr_template2_logo_position ?? 'left'
         app.biometricDtrTemplate2LogoLeft = resp?.data?.settings?.biometric_dtr_template2_logo_left ?? 0

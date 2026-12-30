@@ -29,6 +29,10 @@ import { markRaw, createApp } from 'vue'
 import { createPinia } from 'pinia'
 
 if (typeof window !== 'undefined') {
+  window.Native?.on?.('OpenDesktopSettings', () => {
+    const event = new Event('desktop-open-settings', { cancelable: true })
+    if (window.dispatchEvent(event)) window.alert('Sign in as an administrator to open desktop settings.')
+  })
 	window.__deferredInstallPrompt = window.__deferredInstallPrompt || null
 
 	window.addEventListener('beforeinstallprompt', (event) => {

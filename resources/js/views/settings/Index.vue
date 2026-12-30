@@ -1,6 +1,5 @@
 <script setup>
 import DtrSettingsPreview from './DtrSettingsPreview.vue'
-import DesktopUpdates from '@/views/settings/DesktopUpdates.vue'
 import { onMounted, ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import Swal from 'sweetalert2'
@@ -21,7 +20,9 @@ const licenseDaysLeft   = computed(() => licenseStore.licenseDaysLeft)
 const trialDaysLeft     = computed(() => licenseStore.trialDaysLeft)
 const trialExpiresAt    = computed(() => licenseStore.trialExpiresAt)
 const {
+  biometricDtrOfficeName,
   biometricDtrHeaderAddress,
+  biometricDtrShowDepartment,
   biometricDtrTemplate,
   companySchoolName,
   companySchoolLogo,
@@ -46,8 +47,11 @@ const form = ref({
   company_school_name: '',
   company_school_logo: '',
   company_school_logo_print_enabled: false,
+  biometric_dtr_office_name: '',
   biometric_dtr_header_address: '',
+  biometric_dtr_show_department: false,
   biometric_dtr_template: 'default',
+  biometric_dtr_template2_per_page: 1,
   biometric_dtr_template2_logo_position: 'left',
   biometric_dtr_template2_logo_left: 0,
   biometric_dtr_template2_logo_width: 15,
@@ -103,6 +107,22 @@ const daemonLoading = ref(false)
 const daemonInstalling = ref(false)
 const daemonInstallResults = ref([])
 const activeSettingsTab = ref('general')
+const nfcOptions = [
+  { key: 'messages', label: 'Messages' },
+  { key: 'nfc_cards', label: 'NFC Cards' },
+  { key: 'nfc_display', label: 'Live NFC Display' },
+]
+const savingFeature = ref(false)
+const toggleFeature = async (key) => {
+  savingFeature.value = true
+  try {
+    await appSettingStore.toggleNfcFeature(key)
+  } catch {
+    toastResult('Could not save this switch. Please try again.', 'error')
+  } finally {
+    savingFeature.value = false
+  }
+}
 
 const formatDate = (iso) => {
   if (!iso) return null
@@ -246,7 +266,10 @@ const loadSettings = async () => {
     return
   }
 
+  form.value.biometric_dtr_office_name = biometricDtrOfficeName.value || ''
   form.value.biometric_dtr_header_address = biometricDtrHeaderAddress.value || ''
+  form.value.biometric_dtr_show_department = biometricDtrShowDepartment.value || false
+  form.value.biometric_dtr_template2_per_page = appSettingStore.biometricDtrTemplate2PerPage
   form.value.biometric_dtr_template = biometricDtrTemplate.value || 'default'
   form.value.biometric_dtr_template2_logo_position = appSettingStore.biometricDtrTemplate2LogoPosition === 'center' ? 'top' : (appSettingStore.biometricDtrTemplate2LogoPosition ?? 'left')
   form.value.biometric_dtr_template2_logo_left = appSettingStore.biometricDtrTemplate2LogoLeft ?? 0
@@ -302,7 +325,10 @@ const saveSettings = async () => {
     company_school_name: form.value.company_school_name,
     company_school_logo: form.value.company_school_logo,
     company_school_logo_print_enabled: Boolean(form.value.company_school_logo_print_enabled),
+    biometric_dtr_office_name: form.value.biometric_dtr_office_name,
     biometric_dtr_header_address: form.value.biometric_dtr_header_address,
+    biometric_dtr_show_department: form.value.biometric_dtr_show_department,
+    biometric_dtr_template2_per_page: form.value.biometric_dtr_template2_per_page,
     biometric_dtr_template: form.value.biometric_dtr_template,
     biometric_dtr_template2_logo_position: form.value.biometric_dtr_template2_logo_position,
     biometric_dtr_template2_logo_left: form.value.biometric_dtr_template2_logo_left,
@@ -347,7 +373,10 @@ const saveSettings = async () => {
     return
   }
 
+  form.value.biometric_dtr_office_name = biometricDtrOfficeName.value || ''
   form.value.biometric_dtr_header_address = biometricDtrHeaderAddress.value || ''
+  form.value.biometric_dtr_show_department = biometricDtrShowDepartment.value || false
+  form.value.biometric_dtr_template2_per_page = appSettingStore.biometricDtrTemplate2PerPage
   form.value.biometric_dtr_template = biometricDtrTemplate.value || 'default'
   form.value.biometric_dtr_template2_logo_position = appSettingStore.biometricDtrTemplate2LogoPosition === 'center' ? 'top' : (appSettingStore.biometricDtrTemplate2LogoPosition ?? 'left')
   form.value.biometric_dtr_template2_logo_left = appSettingStore.biometricDtrTemplate2LogoLeft ?? 0
@@ -519,9 +548,6 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-3">
-    <DesktopUpdates />
-
-
     <div class="admin-page-header dark -ml-4 -mt-4 md:-ml-6 md:-mt-6 sticky px-2 py-1.5 top-0 z-20 -mr-4 border pb-2 shadow-sm md:-mr-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-sm font-semibold text-white">Settings</h1>
@@ -570,6 +596,16 @@ onMounted(async () => {
           :class="activeSettingsTab === 'notes' ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-900/30 dark:text-teal-200' : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-800'"
         >
           Quick Notes
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeSettingsTab === 'nfc'"
+          @click="activeSettingsTab = 'nfc'"
+          class="inline-flex h-7 items-center justify-center whitespace-nowrap border-b-2 px-3 text-[11px] font-semibold transition"
+          :class="activeSettingsTab === 'nfc' ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-900/30 dark:text-teal-200' : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-800'"
+        >
+          NFC
         </button>
       </div>
     </div>
@@ -674,6 +710,26 @@ onMounted(async () => {
     </section>
 
     <section :class="activeSettingsTab === 'general' ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'grid gap-2.5'">
+      <div v-if="activeSettingsTab === 'nfc'" class="border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-white/[0.03]">
+        <h2 class="text-sm font-semibold text-slate-800 dark:text-white">NFC</h2>
+        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Each switch controls sidebar visibility and page access. Changes save automatically.</p>
+        <div v-if="!Object.keys(appSettingStore.nfcFeatures).length" class="mt-3 text-xs text-red-600">
+          Could not load settings. <button type="button" class="underline" @click="appSettingStore.loadNfcFeatures()">Retry</button>
+        </div>
+        <div v-else class="mt-3 max-w-xl divide-y divide-slate-100 dark:divide-slate-800">
+          <button v-for="option in nfcOptions" :key="option.key" type="button" role="switch"
+            :aria-label="option.label" :aria-checked="appSettingStore.nfcFeatures[option.key]"
+            :disabled="savingFeature" @click="toggleFeature(option.key)"
+            class="flex w-full items-center gap-2 py-3 text-xs font-medium text-slate-700 disabled:opacity-60 dark:text-slate-200">
+            <span class="mr-auto">{{ option.label }}</span>
+            <span>{{ appSettingStore.nfcFeatures[option.key] ? 'On' : 'Off' }}</span>
+            <span class="flex h-5 w-9 rounded-full p-0.5 transition-colors" :class="appSettingStore.nfcFeatures[option.key] ? 'bg-teal-700' : 'bg-slate-400'">
+              <span class="h-4 w-4 rounded-full bg-white shadow transition-transform" :class="{ 'translate-x-4': appSettingStore.nfcFeatures[option.key] }"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
       <div v-if="activeSettingsTab === 'general' || activeSettingsTab === 'timers'" class="min-w-0 rounded-none border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-white/[0.03]">
         <template v-if="activeSettingsTab === 'general'">
         <h2 class="text-sm font-semibold text-slate-900 dark:text-white">General</h2>
@@ -699,15 +755,29 @@ onMounted(async () => {
             <label for="biometric-dtr-template" class="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">Print template</label>
             <select id="biometric-dtr-template" v-model="form.biometric_dtr_template" class="h-8 w-full rounded-none border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-white">
               <option value="default">Original template (default)</option>
-              <option value="template2">Template 2 - two forms per A4 landscape sheet</option>
+              <option value="template2">Template 2 - A4</option>
+            </select>
+          </div>
+          <div v-if="form.biometric_dtr_template === 'template2'">
+            <label for="dtr-per-page" class="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">DTRs per A4 sheet</label>
+            <select id="dtr-per-page" v-model.number="form.biometric_dtr_template2_per_page" class="h-8 w-full rounded-none border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 focus:border-teal-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+              <option :value="1">1 DTR - full page (portrait)</option>
+              <option :value="2">2 DTRs - side by side (landscape)</option>
             </select>
           </div>
           <div class="space-y-3">
+            <div v-if="form.biometric_dtr_template === 'template2'">
+              <label for="dtr-office-name" class="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">Office name</label>
+              <input id="dtr-office-name" v-model.trim="form.biometric_dtr_office_name" type="text" maxlength="255" placeholder="e.g. Leyte 1st District Engineering Office" class="h-8 w-full rounded-none border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+            </div>
             <div>
               <label for="dtr-header-address" class="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">Office address</label>
               <input id="dtr-header-address" v-model.trim="form.biometric_dtr_header_address" type="text" maxlength="255" placeholder="e.g. Pawing, Palo, Leyte" class="h-8 w-full rounded-none border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Template 2 uses each employee's department name automatically, followed by this address.</p>
+            <label v-if="form.biometric_dtr_template === 'template2'" class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+              <input v-model="form.biometric_dtr_show_department" type="checkbox" class="h-3.5 w-3.5 accent-teal-700" />
+              Show employee department above DAILY TIME RECORD
+            </label>
           </div>
           <div class="border-t border-slate-200 pt-3 dark:border-slate-700">
             <label for="dtr-logo" class="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">Header logo</label>

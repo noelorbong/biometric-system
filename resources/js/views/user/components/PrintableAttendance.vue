@@ -210,19 +210,10 @@
 
 <script setup>
 import { finishPrintWindow } from '@/utils/printPreview'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAppSettingStore } from '@/store/AppSettingStore'
 import DtrTemplateTwo from './DtrTemplateTwo.vue'
 import { templateTwoPrintStyles } from '@/utils/dtrTemplates'
-
-const appSettings = useAppSettingStore()
-// A draft can drive the settings preview without changing saved report defaults.
-const dtrSettings = computed(() => props.settingsOverride ?? appSettings)
-const isTemplateTwo = computed(() => dtrSettings.value.biometricDtrTemplate === 'template2')
-
-const printContainer = ref(null)
-const copies = ref(4)
-const useCalculatedUndertime = ref(false)
 
 const props = defineProps({
     settingsOverride: { type: Object, default: null },
@@ -268,6 +259,17 @@ const props = defineProps({
         default: () => [],
     },
 })
+
+const appSettings = useAppSettingStore()
+// A draft can drive the settings preview without changing saved report defaults.
+const dtrSettings = computed(() => props.settingsOverride ?? appSettings)
+const isTemplateTwo = computed(() => dtrSettings.value.biometricDtrTemplate === 'template2')
+
+const formsPerPage = computed(() => isTemplateTwo.value ? (dtrSettings.value.biometricDtrTemplate2PerPage === 2 ? 2 : 1) : 4)
+const printContainer = ref(null)
+const copies = ref(4)
+watch(formsPerPage, count => { copies.value = count }, { immediate: true })
+const useCalculatedUndertime = ref(false)
 
 const shouldUseCalculatedUndertime = computed(() => {
     if (typeof props.calculateUndertime === 'boolean') {
@@ -591,7 +593,7 @@ const getPrintContent = () => {
 
 const buildPrintBodyHtml = (content, copiesCount) => {
     const n = copiesCount || 1
-    const perRow = isTemplateTwo.value ? 2 : 4
+    const perRow = formsPerPage.value
 
     let bodyHtml = ''
     for (let i = 0; i < n; i += perRow) {
@@ -601,13 +603,7 @@ const buildPrintBodyHtml = (content, copiesCount) => {
                 rowCopies.push(`<div class="form-copy">${content}</div>`)
             }
         }
-        // Join copies with vertical cut lines
-        const rowInner = rowCopies.join('')
-        const isLastRow = i + perRow >= n
-        const rowSeparator = !isLastRow
-            ? ''
-            : ''
-        bodyHtml += `<div class="page-wrapper">${rowInner}</div>${rowSeparator}`
+        bodyHtml += `<div class="page-wrapper">${rowCopies.join('')}</div>`
     }
 
         return bodyHtml
@@ -701,8 +697,8 @@ const getPrintPayload = (copiesCount = copies.value || 1) => {
 
         return {
                 bodyHtml: buildPrintBodyHtml(content, copiesCount),
-                styles: isTemplateTwo.value ? templateTwoPrintStyles : printStyles,
-                formsPerPage: isTemplateTwo.value ? 2 : 4,
+                styles: isTemplateTwo.value ? templateTwoPrintStyles(formsPerPage.value) : printStyles,
+                formsPerPage: formsPerPage.value,
         }
 }
 

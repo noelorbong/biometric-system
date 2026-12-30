@@ -246,6 +246,7 @@
 </template>
 
 <script setup>
+import { useAppSettingStore } from '@/store/AppSettingStore'
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { storeToRefs } from 'pinia'
@@ -283,14 +284,15 @@ const handleToggle = () => {
   }
 }
 
+const settings = useAppSettingStore()
 const menuAdminGroups = [
   {
     title: "Overview",
     items: [
       { icon: DashboardIcon, name: "Dashboard", path: "/main/dashboard" },
-      { icon: ChatIcon, name: "Messages", path: "/main/messages" },
-      { icon: ChatIcon, name: "NFC Cards", path: "/main/nfc" },
-      { icon: ChatIcon, name: "Live NFC Display", path: "/main/nfc/display" },
+      { icon: ChatIcon, name: "Messages", feature: 'messages', path: "/main/messages" },
+      { icon: ChatIcon, name: "NFC Cards", feature: 'nfc_cards', path: "/main/nfc" },
+      { icon: ChatIcon, name: "Live NFC Display", feature: 'nfc_display', path: "/main/nfc/display" },
     ],
   },
   {
@@ -357,7 +359,10 @@ const menuUserGroups = computed(() => [
 
 
 const menuGroups = computed(() => {
-  if (user.value?.role === 1) return menuAdminGroups
+  if (user.value?.role === 1) return menuAdminGroups.map(group => ({
+    ...group,
+    items: group.items.filter(item => !item.feature || settings.nfcFeatures[item.feature]),
+  }))
   if (Number(user.value?.role) === 0) return menuUserGroups.value
   return []
 })

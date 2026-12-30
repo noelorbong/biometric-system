@@ -52,6 +52,7 @@ export async function finishPrintWindow(win, { closeAfterPrint = false } = {}) {
   toolbar.style.flexWrap = 'wrap'
   const paper = paperLabel.querySelector('select')
   const orientation = orientationLabel.querySelector('select')
+  if (doc.querySelector('.dtr-two-full')) orientation.value = 'portrait'
   orientation.disabled = true
   const paperStyle = doc.createElement('style')
   doc.head.append(paperStyle)

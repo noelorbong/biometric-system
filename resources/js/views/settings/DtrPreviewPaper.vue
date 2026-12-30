@@ -7,6 +7,7 @@ const availableWidth = ref(540)
 const now = new Date()
 const sampleUser = { name: 'JUAN DELA CRUZ', department: 'Employee department name' }
 const settings = computed(() => ({
+  biometricDtrTemplate2PerPage: props.form.biometric_dtr_template2_per_page ?? 1,
   biometricDtrTemplate: props.form.biometric_dtr_template,
   biometricDtrTemplate2LogoPosition: props.form.biometric_dtr_template2_logo_position,
   biometricDtrTemplate2LogoLeft: props.form.biometric_dtr_template2_logo_left,
@@ -29,13 +30,15 @@ const settings = computed(() => ({
   biometricDtrTemplate2TableHeaderFontSize: props.form.biometric_dtr_template2_table_header_font_size,
   biometricDtrTemplate2TableContentFontSize: props.form.biometric_dtr_template2_table_content_font_size,
 
+  biometricDtrOfficeName: props.form.biometric_dtr_office_name,
   biometricDtrHeaderAddress: props.form.biometric_dtr_header_address,
+  biometricDtrShowDepartment: props.form.biometric_dtr_show_department,
   biometricDtrTimekeeperUseDefault: props.form.biometric_dtr_timekeeper_use_default,
   biometricDtrTimekeeperName: props.form.biometric_dtr_timekeeper_name,
   biometricDtrTimekeeperSignatureEnabled: props.form.biometric_dtr_timekeeper_signature_enabled,
   biometricDtrTimekeeperSignature: props.form.biometric_dtr_timekeeper_signature,
 }))
-const paperWidth = computed(() => props.form.biometric_dtr_template === 'template2' ? 537 : 312)
+const paperWidth = computed(() => props.form.biometric_dtr_template === 'template2' ? (props.form.biometric_dtr_template2_per_page === 2 ? 537 : 756) : 312)
 const scale = computed(() => Math.min(1, availableWidth.value / paperWidth.value))
 let observer
 onMounted(() => {

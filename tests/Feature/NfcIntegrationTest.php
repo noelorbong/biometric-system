@@ -38,6 +38,10 @@ class NfcIntegrationTest extends TestCase
             $t->string('image')->nullable();
             $t->softDeletes();
         });
+        (require base_path('database/migrations/2026_03_17_000105_create_app_settings_table.php'))->up();
+        foreach (\App\Models\AppSetting::NFC_FEATURES as $key) {
+            DB::table('app_settings')->insert(['setting_key' => 'feature_'.$key, 'setting_value' => '1']);
+        }
         (require base_path('database/migrations/2026_11_26_000001_create_nfc_tables.php'))->up();
         (require base_path('database/migrations/2026_11_26_000002_add_nfc_reader_api_settings.php'))->up();
         (require base_path('database/migrations/2026_11_26_000003_add_nfc_notification_delivery.php'))->up();
@@ -68,6 +72,29 @@ class NfcIntegrationTest extends TestCase
     private function event(string $uid = '00112233'): array
     {
         return ['event_id' => (string) Str::uuid(), 'uid' => $uid, 'scanned_at' => now()->utc()->toIso8601String()];
+    }
+
+    public function test_feature_access_defaults_off_and_is_independent(): void
+    {
+        (require base_path('database/migrations/2026_02_09_082436_create_activity_logs_table.php'))->up();
+        DB::table('app_settings')->delete();
+        $this->actingAs((new User)->forceFill(['id' => 1, 'role' => 0]));
+        $toggle = ['feature' => 'nfc_display', 'enabled' => true];
+        $this->postJson('/api/settings/nfc', $toggle)->assertForbidden();
+        $this->actingAs((new User)->forceFill(['id' => 1, 'role' => 1]));
+        $this->getJson('/api/settings/nfc')->assertExactJson(['messages' => false, 'nfc_cards' => false, 'nfc_display' => false]);
+        foreach (['sms/messages', 'nfc/overview', 'nfc/display', 'nfc/display/stream'] as $path) {
+            $this->getJson('/api/'.$path)->assertForbidden();
+        }
+        $this->postJson('/api/nfc/card')->assertForbidden();
+        $this->postJson('/api/sms/send')->assertForbidden();
+        $this->postJson('/api/settings/nfc', $toggle)->assertOk()->assertJsonPath('nfc_display', true);
+        $this->getJson('/api/nfc/display')->assertOk();
+        $this->getJson('/api/nfc/overview')->assertForbidden();
+        $this->getJson('/api/sms/messages')->assertForbidden();
+        $toggle['enabled'] = false;
+        $this->postJson('/api/settings/nfc', $toggle)->assertOk();
+        $this->getJson('/api/nfc/display')->assertForbidden();
     }
 
     public function test_scans_return_uploaded_profile_photos_for_accepted_and_duplicate_taps(): void
