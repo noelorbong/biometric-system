@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('sync:counts')->daily();
+Schedule::command('nfc:notifications')->everyTenSeconds()->withoutOverlapping()->runInBackground();
 Schedule::command('attendance:auto-sync')->everySecond()->withoutOverlapping()->runInBackground();
 
 // ── Auto database backup (configured in app_settings) ─────────────────────

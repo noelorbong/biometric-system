@@ -258,6 +258,7 @@ import {
   HorizontalDots,
   DashboardIcon,
   TaskIcon,
+  ChatIcon,
   LogoutIcon,
   BookSheIfcon,
   ClockIcon,
@@ -287,6 +288,9 @@ const menuAdminGroups = [
     title: "Overview",
     items: [
       { icon: DashboardIcon, name: "Dashboard", path: "/main/dashboard" },
+      { icon: ChatIcon, name: "Messages", path: "/main/messages" },
+      { icon: ChatIcon, name: "NFC Cards", path: "/main/nfc" },
+      { icon: ChatIcon, name: "Live NFC Display", path: "/main/nfc/display" },
     ],
   },
   {

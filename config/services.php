@@ -2,6 +2,11 @@
 
 return [
 
+    'sms_gateway' => [
+        'url' => env('SMS_GATEWAY_URL', 'http://127.0.0.1:8001'),
+        'token' => env('SMS_GATEWAY_TOKEN'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

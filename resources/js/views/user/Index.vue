@@ -366,22 +366,28 @@ const rememberUploadMachineIds = (machineIds) => {
 const chooseMachineAction = async (selectedUser) => {
   const actions = [
     {
-      value: 'upload',
-      title: 'Upload User + Template',
-      description: 'Send the user profile and saved biometric templates to one or more machines.',
-      badge: 'Sync',
-    },
-    {
       value: 'fingerprint',
       title: 'Register Fingerprint',
       description: 'Start fingerprint enrollment on a selected biometric machine.',
       badge: 'Enroll',
     },
     {
+      value: 'upload',
+      title: 'Upload User + Template',
+      description: 'Send the user profile and saved biometric templates to one or more machines.',
+      badge: 'Sync',
+    },
+    {
       value: 'face',
       title: 'Register Face',
       description: 'Start face registration and wait for the saved face template.',
       badge: 'Capture',
+    },
+    {
+      value: 'nfc',
+      title: 'Enroll NFC Card',
+      description: 'Assign an NFC card UID to this user using the NFC reader registry.',
+      badge: 'Card',
     },
   ]
 
@@ -701,7 +707,83 @@ const uploadUserToMachines = async (selectedUser, selectedMachineIds, availableM
   })
 }
 
+const enrollNfcCard = async (selectedUser) => {
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
+  const classes = { popup: 'machine-action-popup nfc-enrollment-popup', title: 'machine-action-heading', confirmButton: 'machine-action-confirm', cancelButton: 'machine-action-cancel', actions: 'machine-action-buttons' }
+  try {
+    while (true) {
+      const { data } = await axios.get('/api/nfc/overview', { params: { selected_user_id: selectedUser.id } })
+      const owner = data.users.find(user => Number(user.id) === Number(selectedUser.id))
+      if (!owner) throw new Error('Only active users can enroll an NFC card.')
+      const cards = data.user_cards || []
+      let action = { type: 'new' }
+      const list = await Swal.fire({
+        title: '<span>Registered UIDs</span>', width: 620, customClass: { ...classes, title: 'machine-action-heading nfc-list-heading' },
+        html: '<div class="machine-action-dialog"><p>Cards registered to <strong>' + escape(owner.name) + '</strong>.</p><div class="nfc-uid-list">' + (cards.length ? cards.map(row => '<div class="nfc-card-row"><div><strong>' + escape(row.uid) + '</strong><span class="nfc-card-state ' + (row.enabled ? 'is-enabled' : 'is-disabled') + '">' + (row.enabled ? 'Enabled' : 'Disabled') + '</span></div><div class="nfc-row-actions"><button type="button" data-edit="' + row.id + '">Edit</button><button type="button" data-delete="' + row.id + '">Delete</button></div></div>').join('') : '<p>No NFC cards registered yet.</p>') + '</div></div>',
+        showCancelButton: true, confirmButtonText: 'Enroll a card', cancelButtonText: 'Close',
+        didOpen: () => {
+          const enrollButton = Swal.getConfirmButton()
+          enrollButton.classList.add('nfc-header-enroll')
+          Swal.getTitle().appendChild(enrollButton)
+          Swal.getHtmlContainer().onclick = event => {
+            const button = event.target.closest('[data-edit], [data-delete]')
+            if (!button) return
+            const row = cards.find(card => Number(card.id) === Number(button.dataset.edit || button.dataset.delete))
+            if (!row) return
+            action = { type: button.dataset.edit ? 'edit' : 'delete', row }
+            Swal.clickConfirm()
+          }
+        },
+      })
+      if (!list.isConfirmed) return
+      if (action.type === 'delete') {
+        const confirm = await Swal.fire({ icon: 'warning', title: 'Delete NFC card?', text: 'Remove ' + action.row.uid + ' from this user?', showCancelButton: true, confirmButtonText: 'Delete card', confirmButtonColor: '#b91c1c', focusCancel: true })
+        if (confirm.isConfirmed) {
+          try {
+            await axios.post('/api/nfc/delete-card', { id: action.row.id, user_id: owner.id })
+            await Swal.fire({ icon: 'success', title: 'Card deleted', confirmButtonColor: '#0f766e' })
+          } catch (error) { await Swal.fire({ icon: 'error', title: 'Unable to delete card', text: error.response?.data?.message || 'Please try again.' }) }
+        }
+        continue
+      }
+      const row = action.row
+      const capturedUid = router.currentRoute.value.query.nfc_uid
+      const recent = [...new Set(data.scans.data.filter(scan => scan.result === 'unknown_card').map(scan => scan.uid))]
+      const form = await Swal.fire({
+        title: row ? 'Edit NFC Card' : 'Enroll NFC Card', width: 540, customClass: classes,
+        html: '<div class="machine-action-dialog"><p>Card for <strong>' + escape(owner.name) + '</strong>.</p><label for="nfc-enroll-uid">Card UID</label><input id="nfc-enroll-uid" class="swal2-input" list="nfc-recent-uids" value="' + escape(row?.uid || (typeof capturedUid === 'string' ? capturedUid : '')) + '" placeholder="04AABBCC112233" autocomplete="off" maxlength="40" style="width:100%;margin:12px 0" /><datalist id="nfc-recent-uids">' + recent.map(uid => '<option value="' + escape(uid) + '"></option>').join('') + '</datalist><label class="nfc-enable-switch"><input id="nfc-card-enabled" type="checkbox" role="switch"' + (!row || row.enabled ? ' checked' : '') + ' /><span class="nfc-switch-track"></span><span>Card enabled</span></label><label class="nfc-enable-switch" style="margin-top:16px"><input id="nfc-sms-enabled" type="checkbox" role="switch"' + (owner.sms_enabled ? ' checked' : '') + ' /><span class="nfc-switch-track"></span><span>Enable SMS for this user</span></label><label for="nfc-sms-contact" style="display:block;margin-top:12px">Registered SMS recipient</label><select id="nfc-sms-contact" class="swal2-select" style="width:100%;margin:8px 0"><option value="">Choose a contact</option>' + (owner.contacts || []).map(contact => '<option value="' + Number(contact.id) + '"' + (Number(owner.contact_id) === Number(contact.id) ? ' selected' : '') + '>' + escape(contact.type) + ': ' + escape(contact.value) + '</option>').join('') + '</select><p class="machine-action-description">SMS preferences apply to all cards for this user. Choose a registered contact in international format.</p></div>',
+        showCancelButton: true, confirmButtonText: row ? 'Save changes' : 'Enroll card', cancelButtonText: 'Back to list', showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        didOpen: () => document.getElementById('nfc-enroll-uid').focus(),
+        preConfirm: async () => {
+          const uid = document.getElementById('nfc-enroll-uid').value.toUpperCase().replace(/[\s:-]/g, '')
+          if (!/^(?:[0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/.test(uid)) { Swal.showValidationMessage('Enter a 4, 7, or 10 byte hexadecimal card UID.'); return false }
+          const smsEnabled = document.getElementById('nfc-sms-enabled').checked
+          const contactId = Number(document.getElementById('nfc-sms-contact').value) || null
+          const contact = (owner.contacts || []).find(item => Number(item.id) === contactId)
+          if (smsEnabled && (!contact || !/^\+[1-9][0-9]{6,14}$/.test(contact.value))) { Swal.showValidationMessage('Choose a registered contact in international format before enabling SMS.'); return false }
+          try {
+            await axios.post('/api/nfc/card', { id: row?.id || null, uid, user_id: owner.id, enabled: document.getElementById('nfc-card-enabled').checked, sms_enabled: smsEnabled, contact_id: contactId })
+            return true
+          } catch (error) { Swal.showValidationMessage(error.response?.data?.message || 'Unable to save card.'); return false }
+        },
+      })
+      if (form.isConfirmed) {
+        if (typeof capturedUid === 'string') { const { nfc_uid, ...query } = router.currentRoute.value.query; await router.replace({ query }) }
+        await Swal.fire({ icon: 'success', title: row ? 'Card updated' : 'Card enrolled', confirmButtonColor: '#0f766e' })
+      }
+    }
+  } catch (error) { await Swal.fire({ icon: 'error', title: 'NFC enrollment unavailable', text: error.response?.data?.message || error.message || 'Unable to load NFC settings.' }) }
+}
+
 const openMachineAction = async (selectedUser) => {
+  const actionResult = await chooseMachineAction(selectedUser)
+  if (!actionResult.isConfirmed) return
+  const selectedAction = actionResult.value
+  if (selectedAction === 'nfc') {
+    await enrollNfcCard(selectedUser)
+    return
+  }
   const hasMachines = await ensureMachinesLoaded();
   if (!hasMachines) {
     return;
@@ -721,13 +803,6 @@ const openMachineAction = async (selectedUser) => {
     return;
   }
 
-  const actionResult = await chooseMachineAction(selectedUser)
-
-  if (actionResult.isDismissed) {
-    return;
-  }
-
-  const selectedAction = actionResult.value
 
   // Register Fingerprint — open the finger-selection modal instead of a direct API call
   if (selectedAction === 'fingerprint') {
@@ -1466,4 +1541,12 @@ const closeEnrollModal = () => {
   background: #fff !important;
   color: #334155 !important;
 }
+</style>
+
+<style>
+.nfc-enroll-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;text-align:left}.nfc-enroll-grid h3{font-size:14px;font-weight:600;margin-bottom:12px}.nfc-registered{border-left:1px solid #e2e8f0;padding-left:20px}.nfc-card-row{padding:12px 0;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}.nfc-card-row strong{font-size:13px}.nfc-card-state{display:block;font-size:11px;color:#64748b;margin-top:4px}.nfc-row-actions{display:flex;gap:8px;margin-top:8px}.nfc-row-actions button,.nfc-new-card{border:1px solid #cbd5e1;padding:4px 8px;font-size:12px}.nfc-row-actions [data-delete]{color:#b91c1c}.nfc-new-card{margin:14px 0}.nfc-enable-switch{display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer}.nfc-enable-switch input{position:absolute;opacity:0;width:1px;height:1px}.nfc-switch-track{width:36px;height:20px;background:#94a3b8;border-radius:12px;position:relative}.nfc-switch-track:after{content:"";position:absolute;width:16px;height:16px;background:white;border-radius:50%;top:2px;left:2px;transition:transform .15s}.nfc-enable-switch input:checked+.nfc-switch-track{background:#0f766e}.nfc-enable-switch input:checked+.nfc-switch-track:after{transform:translateX(16px)}.nfc-enable-switch input:focus-visible+.nfc-switch-track{outline:2px solid #0891b2;outline-offset:3px}#nfc-card-notice{color:#0f766e;font-size:12px}@media(max-width:640px){.nfc-enroll-grid{grid-template-columns:1fr}.nfc-registered{border-left:0;border-top:1px solid #e2e8f0;padding:16px 0 0}}
+</style>
+
+<style>
+.nfc-list-heading{display:flex!important;align-items:center;justify-content:space-between;gap:16px;text-align:left!important;padding:14px 20px!important}.nfc-header-enroll{margin:0!important;flex-shrink:0;font-size:12px!important;padding:7px 12px!important;border:1px solid #67e8f966!important;background:linear-gradient(135deg,#0891b2,#0f766e)!important;color:white!important}.nfc-card-state.is-enabled,.nfc-card-state.is-disabled{display:inline-flex;align-items:center;gap:5px;width:fit-content;margin-top:6px;padding:3px 8px;border:1px solid;font-size:11px;font-weight:600;border-radius:4px}.nfc-card-state.is-enabled{background:#ecfdf5;color:#047857;border-color:#a7f3d0}.nfc-card-state.is-disabled{background:#fef2f2;color:#b91c1c;border-color:#fecaca}.nfc-card-state.is-enabled:before,.nfc-card-state.is-disabled:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.nfc-card-row>div:first-child{display:flex;flex-direction:column;align-items:flex-start}@media(max-width:480px){.nfc-list-heading{gap:8px;padding:12px!important;font-size:17px!important}.nfc-header-enroll{font-size:11px!important}}
 </style>

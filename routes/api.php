@@ -3,6 +3,23 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/nfc/scans', [App\Http\Controllers\NfcController::class, 'scan'])->middleware('throttle:120,1');
+Route::post('/nfc/reader-settings', [App\Http\Controllers\NfcController::class, 'readerSettings'])->middleware('throttle:30,1');
+Route::post('/nfc/notification-status', [App\Http\Controllers\NfcController::class, 'notificationStatus'])->middleware('throttle:120,1');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/nfc/display', [App\Http\Controllers\NfcDisplayController::class, 'feed']);
+    Route::get('/nfc/display/stream', [App\Http\Controllers\NfcDisplayController::class, 'stream']);
+    Route::get('/nfc/overview', [App\Http\Controllers\NfcController::class, 'admin'])->defaults('action', 'overview');
+    Route::post('/nfc/{action}', [App\Http\Controllers\NfcController::class, 'admin'])->where('action', 'settings|reader|card|delete-card')->middleware('throttle:60,1');
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/sms/{action}', [App\Http\Controllers\SmsController::class, 'handle'])
+        ->where('action', 'incoming|messages|modems|settings');
+    Route::post('/sms/{action}', [App\Http\Controllers\SmsController::class, 'handle'])
+        ->where('action', 'send|settings')->middleware('throttle:30,1');
+});
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/desktop/updater/status', [App\Http\Controllers\DesktopUpdaterBridgeController::class, 'handle']);
     Route::post('/desktop/updater/{action}', [App\Http\Controllers\DesktopUpdaterBridgeController::class, 'handle'])

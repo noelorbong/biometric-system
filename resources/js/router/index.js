@@ -65,6 +65,24 @@ const routes = [
         component: () => import('../views/dashboard/Index.vue'),
         meta: { title: `Dashboard`, roles: [1, 0] }
       },
+      {
+        name: 'NfcCards',
+        path: 'nfc',
+        component: () => import('../views/nfc/Index.vue'),
+        meta: { title: 'NFC cards and scans', roles: [1] }
+      },
+      {
+        name: 'NfcDisplay',
+        path: 'nfc/display',
+        component: () => import('../views/nfc/Display.vue'),
+        meta: { title: 'Live NFC display', roles: [1] }
+      },
+      {
+        name: 'Messages',
+        path: 'messages',
+        component: () => import('../views/messages/Index.vue'),
+        meta: { title: 'Messages', roles: [1] }
+      },
 
       {
         name: "User",

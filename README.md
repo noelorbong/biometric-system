@@ -80,6 +80,12 @@ php artisan optimize:clear
 
 ## Project Notes
 
+- Live NFC web display with SSE/polling and LAN setup: see [Live display guide](docs/nfc-live-display.md).
+
+- NFC card enrollment, reader integration, scan history, and optional automatic SMS: see [NFC setup](docs/nfc.md).
+
+- Standalone SMS inbox and compose screen: see [SMS setup](docs/sms.md).
+
 - Main app routes are under `/main/...`
 - API routes are protected with `auth:sanctum`
 - Machine and reporting features are managed through dedicated controllers and Pinia stores
